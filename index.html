@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Family Flashcards - Winter Theme</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    .flashcard-container {
+      perspective: 1000px;
+    }
+
+    .flashcard {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+
+    .flashcard.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .card-front {
+      background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+    }
+
+    .card-back {
+      background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+      transform: rotateY(180deg);
+    }
+
+    .snowflake {
+      position: absolute;
+      color: white;
+      font-size: 20px;
+      opacity: 0.7;
+      animation: fall linear infinite;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    @keyframes fall {
+      0% {
+        transform: translateY(-10%) rotate(0deg);
+      }
+      100% {
+        transform: translateY(110%) rotate(360deg);
+      }
+    }
+
+    .progress-bar {
+      transition: width 0.3s ease;
+    }
+
+    .match-card {
+      cursor: pointer;
+      transition: all 0.3s ease;
+      border: 3px solid transparent;
+      position: relative;
+    }
+
+    .match-card:hover:not(.matched):not(.processing) {
+      transform: scale(1.05);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .match-card.selected {
+      border-color: #fbbf24;
+      transform: scale(1.08);
+    }
+
+    .match-card.matched {
+      animation: fadeOut 0.5s ease-out forwards;
+      pointer-events: none;
+    }
+
+    .match-card.wrong {
+      animation: shake 1.8s;
+      border-color: #ef4444;
+    }
+
+    .match-card.processing {
+      pointer-events: none;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      5%, 15%, 25% { transform: translateX(-8px); }
+      10%, 20%, 30% { transform: translateX(8px); }
+    }
+
+    @keyframes fadeOut {
+      to {
+        opacity: 0;
+        transform: scale(0.8);
+      }
+    }
+
+    .match-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+
+    .match-card.flipped .match-card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .match-card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+    }
+
+    .match-card-back {
+      transform: rotateY(180deg);
+    }
+
+    .firework {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    @keyframes explode {
+      0% {
+        transform: translate(0, 0);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--tx), var(--ty));
+        opacity: 0;
+      }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.5s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pulse {
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full relative overflow-auto" style="background: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 100%);"><!-- Snowflakes -->
+   <div id="snowflakes" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;"></div><!-- Round 1: Flashcards -->
+   <div id="round1" class="min-h-full flex flex-col items-center justify-center p-6" style="position: relative; z-index: 2;">
+    <header class="text-center mb-8">
+     <h1 id="gameTitle" class="text-5xl font-bold text-white mb-2" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">Family Flashcards</h1>
+     <p id="round1Title" class="text-xl text-blue-100">Round 1: Flashcards ❄️</p>
+    </header>
+    <div class="w-full max-w-md mb-6">
+     <div class="flex justify-between text-white text-sm mb-2"><span>Progress</span> <span id="progressText">1 / 10</span>
+     </div>
+     <div class="w-full bg-blue-800 rounded-full h-3 overflow-hidden">
+      <div id="progressBar" class="progress-bar bg-yellow-400 h-full rounded-full" style="width: 10%;"></div>
+     </div>
+    </div>
+    <div class="flashcard-container w-full max-w-md" style="height: 400px;">
+     <div id="flashcard" class="flashcard">
+      <div class="card-face card-front">
+       <div id="cardFront" class="text-center"></div>
+      </div>
+      <div class="card-face card-back">
+       <div id="cardBack" class="text-center">
+        <p class="text-6xl font-bold text-blue-900">Mom</p>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="mt-8 flex gap-4"><button id="flipBtn" class="px-8 py-4 bg-yellow-400 hover:bg-yellow-500 text-blue-900 font-bold rounded-full text-lg shadow-lg transform transition hover:scale-105"> Flip Card </button> <button id="nextBtn" class="px-8 py-4 bg-white hover:bg-gray-100 text-blue-900 font-bold rounded-full text-lg shadow-lg transform transition hover:scale-105"> Next Card → </button>
+    </div>
+    <div class="mt-6 text-center">
+     <p class="text-white text-lg">Cards Studied: <span id="score" class="font-bold">0</span></p>
+     <p class="text-white text-sm mt-2">Time: <span id="round1Timer" class="font-bold">0:00</span></p>
+    </div>
+   </div><!-- Round 2: Match Game -->
+   <div id="round2" class="min-h-full flex-col items-center justify-center p-6" style="display: none; position: relative; z-index: 2;">
+    <header class="text-center mb-6">
+     <h1 id="round2TitleText" class="text-4xl font-bold text-white mb-2" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">Round 2: Find the Pair</h1>
+     <p class="text-lg text-blue-100">Match the picture with the word! ⏱️</p>
+    </header>
+    <div class="w-full max-w-4xl mb-6 bg-white bg-opacity-20 rounded-2xl p-4 backdrop-blur">
+     <div class="flex justify-between items-center text-white">
+      <div class="text-center">
+       <p class="text-sm">Timer</p>
+       <p id="round2Timer" class="text-3xl font-bold">1:00</p>
+      </div>
+      <div class="text-center">
+       <p class="text-sm">Pairs Found</p>
+       <p id="matchCount" class="text-3xl font-bold">0 / 10</p>
+      </div>
+      <div class="text-center">
+       <p class="text-sm">Errors</p>
+       <p id="errorCount" class="text-3xl font-bold">0</p>
+      </div>
+     </div>
+    </div>
+    <div id="matchGrid" class="grid grid-cols-4 gap-4 w-full max-w-4xl mb-6"><!-- Match cards will be generated here -->
+    </div>
+    <div id="round2Complete" class="text-center" style="display: none;">
+     <div class="bg-white bg-opacity-90 rounded-3xl p-8 shadow-2xl fade-in max-w-md mx-auto">
+      <h2 id="masterFeedback" class="text-5xl font-bold text-yellow-500 mb-4 pulse">Family Master! 🎉</h2>
+      <p class="text-2xl text-blue-900 mb-4">Game Complete!</p>
+      <div class="text-left text-blue-900 mb-6">
+       <p class="text-lg"><strong>Round 1:</strong> <span id="finalRound1Time"></span></p>
+       <p class="text-lg"><strong>Round 2:</strong> <span id="finalRound2Time"></span></p>
+       <p class="text-xl mt-2"><strong>Total Time:</strong> <span id="finalTotalTime" class="text-yellow-600"></span></p>
+      </div>
+      <div class="mb-6"><label for="playerName" class="block text-blue-900 font-bold mb-2" id="enterNameLabel">Enter your name:</label> <input type="text" id="playerName" class="w-full px-4 py-2 rounded-lg border-2 border-blue-300 focus:border-blue-500 focus:outline-none" placeholder="Your name">
+      </div><button id="saveResultBtn" class="px-8 py-3 bg-yellow-400 hover:bg-yellow-500 text-blue-900 font-bold rounded-full text-lg shadow-lg transform transition hover:scale-105 w-full"> Save Result 🏆 </button>
+     </div>
+    </div>
+   </div><!-- Leaderboard -->
+   <div id="leaderboard" class="min-h-full flex-col items-center justify-center p-6" style="display: none; position: relative; z-index: 2;">
+    <header class="text-center mb-8">
+     <h1 class="text-5xl font-bold text-white mb-2" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">🏆 Leaderboard 🏆</h1>
+    </header>
+    <div class="w-full max-w-2xl bg-white bg-opacity-95 rounded-3xl p-8 shadow-2xl mb-6">
+     <div id="leaderboardList" class="space-y-3"><!-- Leaderboard entries will be here -->
+     </div>
+    </div><button id="playAgainBtn" class="px-8 py-4 bg-yellow-400 hover:bg-yellow-500 text-blue-900 font-bold rounded-full text-lg shadow-lg transform transition hover:scale-105"> Play Again 🎮 </button>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      game_title: "Family Flashcards",
+      round1_title: "Round 1: Flashcards ❄️",
+      round2_title: "Round 2: Find the Pair",
+      flip_button_text: "Flip Card",
+      next_button_text: "Next Card →",
+      start_round2_text: "Start Round 2 →",
+      master_feedback: "Family Master! 🎉",
+      enter_name_text: "Enter your name:",
+      background_color: "#0ea5e9",
+      secondary_surface_color: "#ffffff",
+      text_color: "#1e3a8a",
+      primary_action_color: "#fbbf24",
+      secondary_action_color: "#ffffff",
+      font_family: "system-ui, -apple-system, sans-serif",
+      font_size: 16
+    };
+
+    const flashcards = [
+      { word: "Mom", emoji: "👩", color: "#ec4899" },
+      { word: "Dad", emoji: "👨", color: "#3b82f6" },
+      { word: "Sister", emoji: "👧", color: "#a855f7" },
+      { word: "Brother", emoji: "👦", color: "#10b981" },
+      { word: "Granny", emoji: "👵", color: "#f59e0b" },
+      { word: "Grandpa", emoji: "👴", color: "#6366f1" },
+      { word: "Baby", emoji: "👶", color: "#f97316" },
+      { word: "Cousin", emoji: "🧒", color: "#14b8a6" },
+      { word: "Aunt", emoji: "👩‍🦰", color: "#ef4444" },
+      { word: "Uncle", emoji: "👨‍🦱", color: "#8b5cf6" }
+    ];
+
+    let currentIndex = 0;
+    let isFlipped = false;
+    let reviewedCount = 0;
+    let round1StartTime = Date.now();
+    let round1Time = 0;
+    let round2StartTime = 0;
+    let round2Time = 0;
+    let round2TimerInterval = null;
+    let round2TimeLimit = 60;
+    let selectedCard = null;
+    let matchedPairs = 0;
+    let errors = 0;
+    let leaderboardData = [];
+    let isProcessing = false;
+
+    // Audio context for sound generation
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playCorrectSound() {
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime);
+      oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime + 0.1);
+      oscillator.frequency.setValueAtTime(783.99, audioContext.currentTime + 0.2);
+      
+      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+      
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.3);
+    }
+
+    function playErrorSound() {
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+      oscillator.frequency.setValueAtTime(150, audioContext.currentTime + 0.1);
+      
+      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2);
+      
+      oscillator.start(audioContext.currentTime);
+      oscillator.stop(audioContext.currentTime + 0.2);
+    }
+
+    function playVictorySound() {
+      const notes = [523.25, 587.33, 659.25, 783.99, 880.00];
+      notes.forEach((freq, index) => {
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.setValueAtTime(freq, audioContext.currentTime + index * 0.15);
+        gainNode.gain.setValueAtTime(0.2, audioContext.currentTime + index * 0.15);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + index * 0.15 + 0.3);
+        
+        oscillator.start(audioContext.currentTime + index * 0.15);
+        oscillator.stop(audioContext.currentTime + index * 0.15 + 0.3);
+      });
+    }
+
+    function createSnowflakes() {
+      const container = document.getElementById('snowflakes');
+      container.innerHTML = '';
+      for (let i = 0; i < 30; i++) {
+        const snowflake = document.createElement('div');
+        snowflake.className = 'snowflake';
+        snowflake.textContent = '❄';
+        snowflake.style.left = Math.random() * 100 + '%';
+        snowflake.style.animationDuration = (Math.random() * 3 + 5) + 's';
+        snowflake.style.animationDelay = Math.random() * 5 + 's';
+        snowflake.style.fontSize = (Math.random() * 15 + 15) + 'px';
+        container.appendChild(snowflake);
+      }
+    }
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function updateRound1Timer() {
+      const elapsed = Math.floor((Date.now() - round1StartTime) / 1000);
+      document.getElementById('round1Timer').textContent = formatTime(elapsed);
+    }
+
+    function updateCard() {
+      const card = flashcards[currentIndex];
+      const cardFront = document.getElementById('cardFront');
+      
+      cardFront.innerHTML = `
+        <div class="text-9xl mb-4">${card.emoji}</div>
+        <div class="w-20 h-1 rounded-full mb-4" style="background-color: ${card.color};"></div>
+        <p class="text-2xl text-gray-500">Click to reveal</p>
+      `;
+      
+      const cardBack = document.getElementById('cardBack');
+      cardBack.innerHTML = `
+        <p class="text-6xl font-bold mb-4" style="color: ${card.color};">${card.word}</p>
+        <div class="text-7xl">${card.emoji}</div>
+      `;
+      
+      document.getElementById('progressText').textContent = `${currentIndex + 1} / ${flashcards.length}`;
+      const progressPercent = ((currentIndex + 1) / flashcards.length) * 100;
+      document.getElementById('progressBar').style.width = progressPercent + '%';
+    }
+
+    function flipCard() {
+      const flashcard = document.getElementById('flashcard');
+      flashcard.classList.toggle('flipped');
+      isFlipped = !isFlipped;
+    }
+
+    function nextCard() {
+      if (!isFlipped) {
+        reviewedCount++;
+        document.getElementById('score').textContent = reviewedCount;
+      }
+      
+      const flashcard = document.getElementById('flashcard');
+      if (isFlipped) {
+        flashcard.classList.remove('flipped');
+        isFlipped = false;
+      }
+      
+      currentIndex++;
+      
+      if (currentIndex >= flashcards.length) {
+        finishRound1();
+      } else {
+        updateCard();
+      }
+    }
+
+    function finishRound1() {
+      round1Time = Math.floor((Date.now() - round1StartTime) / 1000);
+      
+      const nextBtn = document.getElementById('nextBtn');
+      nextBtn.textContent = window.elementSdk?.config?.start_round2_text || defaultConfig.start_round2_text;
+      nextBtn.onclick = startRound2;
+      
+      document.getElementById('flipBtn').style.display = 'none';
+      document.getElementById('progressBar').style.width = '100%';
+    }
+
+    function startRound2() {
+      document.getElementById('round1').style.display = 'none';
+      document.getElementById('round2').style.display = 'flex';
+      
+      round2StartTime = Date.now();
+      round2TimeLimit = 60;
+      matchedPairs = 0;
+      errors = 0;
+      selectedCard = null;
+      isProcessing = false;
+      
+      setupMatchGame();
+      startRound2Timer();
+    }
+
+    function setupMatchGame() {
+      const grid = document.getElementById('matchGrid');
+      grid.innerHTML = '';
+      
+      const cards = [];
+      flashcards.forEach((card, index) => {
+        cards.push({ type: 'emoji', value: card.emoji, id: index, color: card.color });
+        cards.push({ type: 'word', value: card.word, id: index, color: card.color });
+      });
+      
+      cards.sort(() => Math.random() - 0.5);
+      
+      cards.forEach((card, index) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'match-card bg-white rounded-2xl shadow-lg';
+        cardEl.style.height = '120px';
+        cardEl.dataset.id = card.id;
+        cardEl.dataset.type = card.type;
+        cardEl.dataset.index = index;
+        
+        const cardInner = document.createElement('div');
+        cardInner.className = 'match-card-inner';
+        
+        const cardFront = document.createElement('div');
+        cardFront.className = 'match-card-face';
+        cardFront.innerHTML = '<div class="text-5xl text-blue-400">❄️</div>';
+        
+        const cardBackDiv = document.createElement('div');
+        cardBackDiv.className = 'match-card-face match-card-back';
+        
+        if (card.type === 'emoji') {
+          cardBackDiv.innerHTML = `<div class="text-6xl">${card.value}</div>`;
+        } else {
+          cardBackDiv.innerHTML = `<div class="text-2xl font-bold" style="color: ${card.color};">${card.value}</div>`;
+        }
+        
+        cardInner.appendChild(cardFront);
+        cardInner.appendChild(cardBackDiv);
+        cardEl.appendChild(cardInner);
+        
+        cardEl.onclick = () => selectMatchCard(cardEl, card);
+        grid.appendChild(cardEl);
+      });
+    }
+
+    function selectMatchCard(cardEl, card) {
+      if (cardEl.classList.contains('matched') || 
+          cardEl.classList.contains('processing') || 
+          isProcessing) {
+        return;
+      }
+      
+      if (!cardEl.classList.contains('flipped')) {
+        cardEl.classList.add('flipped');
+        
+        if (!selectedCard) {
+          selectedCard = { element: cardEl, data: card };
+          cardEl.classList.add('selected');
+        } else {
+          if (selectedCard.element === cardEl) {
+            return;
+          }
+          
+          isProcessing = true;
+          selectedCard.element.classList.add('processing');
+          cardEl.classList.add('processing');
+          
+          if (selectedCard.data.id === card.id && selectedCard.data.type !== card.type) {
+            playCorrectSound();
+            
+            setTimeout(() => {
+              selectedCard.element.classList.add('matched');
+              cardEl.classList.add('matched');
+              selectedCard.element.classList.remove('selected', 'processing');
+              cardEl.classList.remove('processing');
+              
+              setTimeout(() => {
+                selectedCard.element.style.visibility = 'hidden';
+                cardEl.style.visibility = 'hidden';
+              }, 500);
+              
+              matchedPairs++;
+              document.getElementById('matchCount').textContent = `${matchedPairs} / 10`;
+              
+              if (matchedPairs === 10) {
+                finishRound2();
+              }
+              
+              selectedCard = null;
+              isProcessing = false;
+            }, 500);
+          } else {
+            playErrorSound();
+            errors++;
+            document.getElementById('errorCount').textContent = errors;
+            
+            cardEl.classList.add('wrong');
+            selectedCard.element.classList.add('wrong');
+            
+            setTimeout(() => {
+              cardEl.classList.remove('wrong', 'flipped', 'processing');
+              selectedCard.element.classList.remove('wrong', 'selected', 'flipped', 'processing');
+              selectedCard = null;
+              isProcessing = false;
+            }, 1800);
+          }
+        }
+      }
+    }
+
+    function startRound2Timer() {
+      round2TimerInterval = setInterval(() => {
+        round2TimeLimit--;
+        document.getElementById('round2Timer').textContent = formatTime(round2TimeLimit);
+        
+        if (round2TimeLimit <= 0) {
+          clearInterval(round2TimerInterval);
+          finishRound2();
+        }
+      }, 1000);
+    }
+
+    function finishRound2() {
+      if (round2TimerInterval) {
+        clearInterval(round2TimerInterval);
+      }
+      
+      round2Time = Math.floor((Date.now() - round2StartTime) / 1000);
+      
+      playVictorySound();
+      createFireworks();
+      
+      document.getElementById('matchGrid').style.display = 'none';
+      document.getElementById('round2Complete').style.display = 'block';
+      
+      document.getElementById('finalRound1Time').textContent = formatTime(round1Time);
+      document.getElementById('finalRound2Time').textContent = formatTime(round2Time);
+      document.getElementById('finalTotalTime').textContent = formatTime(round1Time + round2Time);
+    }
+
+    function createFireworks() {
+      const colors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#ec4899'];
+      
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => {
+          const x = Math.random() * window.innerWidth;
+          const y = Math.random() * window.innerHeight * 0.5;
+          
+          for (let j = 0; j < 30; j++) {
+            const firework = document.createElement('div');
+            firework.className = 'firework';
+            firework.style.left = x + 'px';
+            firework.style.top = y + 'px';
+            firework.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            
+            const angle = (Math.PI * 2 * j) / 30;
+            const velocity = 100 + Math.random() * 100;
+            const tx = Math.cos(angle) * velocity;
+            const ty = Math.sin(angle) * velocity;
+            
+            firework.style.setProperty('--tx', tx + 'px');
+            firework.style.setProperty('--ty', ty + 'px');
+            firework.style.animation = 'explode 1s ease-out forwards';
+            
+            document.getElementById('app').appendChild(firework);
+            
+            setTimeout(() => firework.remove(), 1000);
+          }
+        }, i * 300);
+      }
+    }
+
+    async function saveResult() {
+      const playerName = document.getElementById('playerName').value.trim();
+      
+      if (!playerName) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'mt-4 p-4 bg-red-100 text-red-700 rounded-lg';
+        messageDiv.textContent = 'Please enter your name!';
+        document.getElementById('round2Complete').appendChild(messageDiv);
+        setTimeout(() => messageDiv.remove(), 3000);
+        return;
+      }
+      
+      const saveBtn = document.getElementById('saveResultBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+      
+      const result = await window.dataSdk.create({
+        player_name: playerName,
+        round1_time: round1Time,
+        round2_time: round2Time,
+        total_time: round1Time + round2Time,
+        timestamp: new Date().toISOString()
+      });
+      
+      if (result.isOk) {
+        showLeaderboard();
+      } else {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'mt-4 p-4 bg-red-100 text-red-700 rounded-lg';
+        messageDiv.textContent = 'Save error. Please try again.';
+        document.getElementById('round2Complete').appendChild(messageDiv);
+        setTimeout(() => messageDiv.remove(), 3000);
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Result 🏆';
+      }
+    }
+
+    function showLeaderboard() {
+      document.getElementById('round2').style.display = 'none';
+      document.getElementById('leaderboard').style.display = 'flex';
+      
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+      const list = document.getElementById('leaderboardList');
+      list.innerHTML = '';
+      
+      if (leaderboardData.length === 0) {
+        list.innerHTML = '<p class="text-center text-gray-500 text-lg">No results yet</p>';
+        return;
+      }
+      
+      const sorted = [...leaderboardData].sort((a, b) => a.total_time - b.total_time);
+      
+      sorted.forEach((entry, index) => {
+        const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '🏅';
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-4 bg-blue-50 rounded-xl';
+        div.innerHTML = `
+          <div class="flex items-center gap-4">
+            <span class="text-3xl">${medal}</span>
+            <div>
+              <p class="font-bold text-lg text-blue-900">${entry.player_name}</p>
+              <p class="text-sm text-gray-600">Round 1: ${formatTime(entry.round1_time)} | Round 2: ${formatTime(entry.round2_time)}</p>
+            </div>
+          </div>
+          <div class="text-right">
+            <p class="text-2xl font-bold text-yellow-600">${formatTime(entry.total_time)}</p>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function playAgain() {
+      currentIndex = 0;
+      isFlipped = false;
+      reviewedCount = 0;
+      round1StartTime = Date.now();
+      matchedPairs = 0;
+      errors = 0;
+      selectedCard = null;
+      isProcessing = false;
+      
+      document.getElementById('leaderboard').style.display = 'none';
+      document.getElementById('round1').style.display = 'flex';
+      document.getElementById('round2Complete').style.display = 'none';
+      document.getElementById('matchGrid').style.display = 'grid';
+      
+      document.getElementById('flipBtn').style.display = 'inline-block';
+      document.getElementById('nextBtn').textContent = window.elementSdk?.config?.next_button_text || defaultConfig.next_button_text;
+      document.getElementById('nextBtn').onclick = nextCard;
+      
+      document.getElementById('score').textContent = '0';
+      document.getElementById('progressBar').style.width = '10%';
+      document.getElementById('playerName').value = '';
+      document.getElementById('saveResultBtn').disabled = false;
+      document.getElementById('saveResultBtn').textContent = 'Save Result 🏆';
+      
+      updateCard();
+    }
+
+    const dataHandler = {
+      onDataChanged(data) {
+        leaderboardData = data;
+        if (document.getElementById('leaderboard').style.display === 'flex') {
+          renderLeaderboard();
+        }
+      }
+    };
+
+    async function onConfigChange(config) {
+      const baseFont = config.font_family || defaultConfig.font_family;
+      const baseFontStack = 'system-ui, -apple-system, sans-serif';
+      const fontSize = config.font_size || defaultConfig.font_size;
+      
+      document.body.style.fontFamily = `${baseFont}, ${baseFontStack}`;
+      
+      const gameTitle = document.getElementById('gameTitle');
+      const round1Title = document.getElementById('round1Title');
+      const round2TitleText = document.getElementById('round2TitleText');
+      
+      gameTitle.style.fontFamily = `${baseFont}, ${baseFontStack}`;
+      round1Title.style.fontFamily = `${baseFont}, ${baseFontStack}`;
+      round2TitleText.style.fontFamily = `${baseFont}, ${baseFontStack}`;
+      
+      gameTitle.style.fontSize = `${fontSize * 3}px`;
+      round1Title.style.fontSize = `${fontSize * 1.25}px`;
+      round2TitleText.style.fontSize = `${fontSize * 2.5}px`;
+      
+      gameTitle.textContent = config.game_title || defaultConfig.game_title;
+      round1Title.textContent = config.round1_title || defaultConfig.round1_title;
+      round2TitleText.textContent = config.round2_title || defaultConfig.round2_title;
+      document.getElementById('flipBtn').textContent = config.flip_button_text || defaultConfig.flip_button_text;
+      
+      if (currentIndex < flashcards.length) {
+        document.getElementById('nextBtn').textContent = config.next_button_text || defaultConfig.next_button_text;
+      }
+      
+      document.getElementById('masterFeedback').textContent = config.master_feedback || defaultConfig.master_feedback;
+      document.getElementById('enterNameLabel').textContent = config.enter_name_text || defaultConfig.enter_name_text;
+      
+      const bgColor = config.background_color || defaultConfig.background_color;
+      const primaryAction = config.primary_action_color || defaultConfig.primary_action_color;
+      const secondaryAction = config.secondary_action_color || defaultConfig.secondary_action_color;
+      
+      document.getElementById('app').style.background = `linear-gradient(135deg, ${bgColor} 0%, #3b82f6 100%)`;
+      
+      const flipBtn = document.getElementById('flipBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const saveBtn = document.getElementById('saveResultBtn');
+      const playBtn = document.getElementById('playAgainBtn');
+      
+      flipBtn.style.backgroundColor = primaryAction;
+      nextBtn.style.backgroundColor = secondaryAction;
+      saveBtn.style.backgroundColor = primaryAction;
+      playBtn.style.backgroundColor = primaryAction;
+    }
+
+    document.getElementById('flipBtn').addEventListener('click', flipCard);
+    document.getElementById('nextBtn').addEventListener('click', nextCard);
+    document.getElementById('flashcard').addEventListener('click', flipCard);
+    document.getElementById('saveResultBtn').addEventListener('click', saveResult);
+    document.getElementById('playAgainBtn').addEventListener('click', playAgain);
+
+    setInterval(updateRound1Timer, 1000);
+
+    createSnowflakes();
+    updateCard();
+
+    (async () => {
+      if (window.dataSdk) {
+        const initResult = await window.dataSdk.init(dataHandler);
+        if (!initResult.isOk) {
+          console.error('Failed to initialize Data SDK');
+        }
+      }
+
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange,
+          mapToCapabilities: (config) => ({
+            recolorables: [
+              {
+                get: () => config.background_color || defaultConfig.background_color,
+                set: (value) => {
+                  config.background_color = value;
+                  window.elementSdk.setConfig({ background_color: value });
+                }
+              },
+              {
+                get: () => config.secondary_surface_color || defaultConfig.secondary_surface_color,
+                set: (value) => {
+                  config.secondary_surface_color = value;
+                  window.elementSdk.setConfig({ secondary_surface_color: value });
+                }
+              },
+              {
+                get: () => config.text_color || defaultConfig.text_color,
+                set: (value) => {
+                  config.text_color = value;
+                  window.elementSdk.setConfig({ text_color: value });
+                }
+              },
+              {
+                get: () => config.primary_action_color || defaultConfig.primary_action_color,
+                set: (value) => {
+                  config.primary_action_color = value;
+                  window.elementSdk.setConfig({ primary_action_color: value });
+                }
+              },
+              {
+                get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+                set: (value) => {
+                  config.secondary_action_color = value;
+                  window.elementSdk.setConfig({ secondary_action_color: value });
+                }
+              }
+            ],
+            borderables: [],
+            fontEditable: {
+              get: () => config.font_family || defaultConfig.font_family,
+              set: (value) => {
+                config.font_family = value;
+                window.elementSdk.setConfig({ font_family: value });
+              }
+            },
+            fontSizeable: {
+              get: () => config.font_size || defaultConfig.font_size,
+              set: (value) => {
+                config.font_size = value;
+                window.elementSdk.setConfig({ font_size: value });
+              }
+            }
+          }),
+          mapToEditPanelValues: (config) => new Map([
+            ["game_title", config.game_title || defaultConfig.game_title],
+            ["round1_title", config.round1_title || defaultConfig.round1_title],
+            ["round2_title", config.round2_title || defaultConfig.round2_title],
+            ["flip_button_text", config.flip_button_text || defaultConfig.flip_button_text],
+            ["next_button_text", config.next_button_text || defaultConfig.next_button_text],
+            ["start_round2_text", config.start_round2_text || defaultConfig.start_round2_text],
+            ["master_feedback", config.master_feedback || defaultConfig.master_feedback],
+            ["enter_name_text", config.enter_name_text || defaultConfig.enter_name_text]
+          ])
+        });
+      }
+    })();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9b2f2ebb82808d6e',t:'MTc2NjU2OTcwMS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
